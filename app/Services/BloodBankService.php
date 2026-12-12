@@ -6,6 +6,7 @@ use App\Models\BloodDonation;
 use App\Models\BloodRequest;
 use App\Models\BloodStock;
 use App\Models\BloodTransaction;
+use App\Support\SecureAccessToken;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -22,6 +23,7 @@ class BloodBankService
     {
         return BloodRequest::query()->create([
             'request_number' => $this->numbers->generateBloodRequestNumber(),
+            'guest_access_token' => SecureAccessToken::generate(),
             'patient_name' => $data['patient_name'],
             'patient_age' => $data['patient_age'] ?? null,
             'gender' => $data['gender'] ?? null,
@@ -46,6 +48,7 @@ class BloodBankService
     {
         return BloodDonation::query()->create([
             'registration_number' => $this->numbers->generateBloodDonationNumber(),
+            'guest_access_token' => SecureAccessToken::generate(),
             'donor_name' => $data['donor_name'],
             'age' => $data['age'] ?? null,
             'gender' => $data['gender'] ?? null,

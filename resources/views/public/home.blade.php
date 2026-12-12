@@ -69,7 +69,7 @@
                         </li>
                         <li class="mb-3 d-flex align-items-start gap-2">
                             <i class="fa-solid fa-circle-check mt-1"></i>
-                            <span>Retrieve guest bookings by appointment number</span>
+                            <span>Retrieve guest bookings with a private access token</span>
                         </li>
                         <li class="mb-3 d-flex align-items-start gap-2">
                             <i class="fa-solid fa-circle-check mt-1"></i>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Public;
 
+use App\Http\Controllers\Concerns\AuthorizesPublicRecordAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Ambulance;
 use App\Models\AmbulanceBooking;
@@ -12,6 +13,8 @@ use Illuminate\Validation\Rule;
 
 class AmbulanceServiceController extends Controller
 {
+    use AuthorizesPublicRecordAccess;
+
     public function show()
     {
         $service = HospitalService::query()
@@ -70,12 +73,13 @@ class AmbulanceServiceController extends Controller
         $booking = $bookings->book($data);
 
         return redirect()
-            ->route('services.ambulance.confirmation', $booking)
+            ->route('services.ambulance.confirmation', ['accessToken' => $booking->guest_access_token])
             ->with('success', 'Ambulance booking submitted successfully.');
     }
 
-    public function confirmation(AmbulanceBooking $booking)
+    public function confirmation(string $accessToken)
     {
+        $booking = $this->findByPublicAccessToken(AmbulanceBooking::class, $accessToken);
         $booking->load('ambulance');
 
         $service = HospitalService::query()

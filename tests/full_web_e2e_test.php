@@ -207,21 +207,25 @@ if (! $slot) {
     preg_match('#/appointments/confirmation/([^/"\']+)#', $confirmUrl, $m);
     $apptKey = $m[1] ?? null;
     $appt = $apptKey
-        ? App\Models\Appointment::query()->where('id', $apptKey)->orWhere('appointment_number', $apptKey)->first()
+        ? App\Models\Appointment::query()->where('guest_access_token', $apptKey)->first()
         : null;
-    check('Booked appointment exists in DB', (bool) $appt, $appt?->appointment_number ?? 'missing');
+    check('Booked appointment exists in DB via access token', (bool) $appt, $appt?->appointment_number ?? 'missing');
+    check('Confirmation URL uses unguessable token (not numeric id)', $apptKey && ! ctype_digit((string) $apptKey) && strlen((string) $apptKey) >= 32, (string) $apptKey);
 
     if ($appt) {
-        $pdf = req('GET', $base.'/appointments/confirmation/'.$appt->id.'/download');
-        check('PDF download 200', $pdf['code'] === 200, (string) $pdf['code']);
+        $pdf = req('GET', $base.'/appointments/confirmation/'.$appt->guest_access_token.'/download');
+        check('PDF download via token 200', $pdf['code'] === 200, (string) $pdf['code']);
         check('PDF content-type', str_contains(strtolower($pdf['headers']), 'application/pdf'));
         check('PDF magic bytes', str_starts_with($pdf['body'], '%PDF'));
 
+        $pdfById = req('GET', $base.'/appointments/confirmation/'.$appt->id.'/download');
+        check('PDF download by numeric id blocked', $pdfById['code'] === 404, (string) $pdfById['code']);
+
         $pdfByNumber = req('GET', $base.'/appointments/confirmation/'.$appt->appointment_number.'/download');
-        check('PDF download by appointment number', $pdfByNumber['code'] === 200 && str_starts_with($pdfByNumber['body'], '%PDF'), (string) $pdfByNumber['code']);
+        check('PDF download by appointment number blocked', $pdfByNumber['code'] === 404, (string) $pdfByNumber['code']);
 
         $confirmByNumber = req('GET', $base.'/appointments/confirmation/'.$appt->appointment_number);
-        check('Confirmation by appointment number', $confirmByNumber['code'] === 200, (string) $confirmByNumber['code']);
+        check('Confirmation by appointment number blocked', $confirmByNumber['code'] === 404, (string) $confirmByNumber['code']);
 
         // Guest lookup by number + mobile
         @unlink($jar);
@@ -243,9 +247,8 @@ if (! $slot) {
             $lookupBody = req('GET', str_starts_with(loc($lookup), 'http') ? loc($lookup) : $base.loc($lookup))['body'];
         }
         check('Guest lookup finds appointment', str_contains($lookupBody, $appt->appointment_number), $appt->appointment_number);
-        check('Guest lookup View Full Confirmation uses named route/id or works',
-            str_contains($lookupBody, '/appointments/confirmation/'.$appt->id)
-            || str_contains($lookupBody, '/appointments/confirmation/'.$appt->appointment_number)
+        check('Guest lookup View Full Confirmation uses access token',
+            str_contains($lookupBody, '/appointments/confirmation/'.$appt->guest_access_token)
         );
 
         if (! empty($appt->guest_access_token)) {

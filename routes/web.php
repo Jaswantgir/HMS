@@ -20,12 +20,18 @@ Route::get('/services', [Pub\PageController::class, 'services'])->name('services
 Route::get('/services/{slug}', [Pub\ServiceController::class, 'show'])->name('services.show');
 Route::post('/services/{slug}/request', [Pub\ServiceController::class, 'storeRequest'])->name('services.request');
 Route::post('/services/ambulance/book', [Pub\AmbulanceServiceController::class, 'store'])->name('services.ambulance.book');
-Route::get('/services/ambulance/booking/{booking}', [Pub\AmbulanceServiceController::class, 'confirmation'])->name('services.ambulance.confirmation');
+Route::get('/services/ambulance/booking/{accessToken}', [Pub\AmbulanceServiceController::class, 'confirmation'])
+    ->where('accessToken', '[A-Za-z0-9]{32,128}')
+    ->name('services.ambulance.confirmation');
 
 Route::post('/services/blood-bank/request', [Pub\BloodBankController::class, 'storeRequest'])->name('services.blood-bank.request');
-Route::get('/services/blood-bank/request/{bloodRequest}', [Pub\BloodBankController::class, 'requestConfirmation'])->name('services.blood-bank.request.confirmation');
+Route::get('/services/blood-bank/request/{accessToken}', [Pub\BloodBankController::class, 'requestConfirmation'])
+    ->where('accessToken', '[A-Za-z0-9]{32,128}')
+    ->name('services.blood-bank.request.confirmation');
 Route::post('/services/blood-bank/donate', [Pub\BloodBankController::class, 'storeDonation'])->name('services.blood-bank.donate');
-Route::get('/services/blood-bank/donation/{donation}', [Pub\BloodBankController::class, 'donationConfirmation'])->name('services.blood-bank.donation.confirmation');
+Route::get('/services/blood-bank/donation/{accessToken}', [Pub\BloodBankController::class, 'donationConfirmation'])
+    ->where('accessToken', '[A-Za-z0-9]{32,128}')
+    ->name('services.blood-bank.donation.confirmation');
 Route::get('/contact', [Pub\PageController::class, 'contact'])->name('contact');
 Route::post('/contact', [Pub\PageController::class, 'submitContact'])->name('contact.submit');
 
@@ -35,10 +41,16 @@ Route::get('/doctors/{slugOrId}', [Pub\DoctorController::class, 'show'])->name('
 
 Route::get('/appointments/book', [Pub\AppointmentController::class, 'create'])->name('appointments.book');
 Route::post('/appointments/book', [Pub\AppointmentController::class, 'store'])->name('appointments.store');
-Route::get('/appointments/confirmation/{appointment}', [Pub\AppointmentController::class, 'confirmation'])->name('appointments.confirmation');
-Route::get('/appointments/confirmation/{appointment}/download', [Pub\AppointmentController::class, 'downloadConfirmation'])->name('appointments.confirmation.download');
+Route::get('/appointments/confirmation/{accessToken}', [Pub\AppointmentController::class, 'confirmation'])
+    ->where('accessToken', '[A-Za-z0-9]{32,128}')
+    ->name('appointments.confirmation');
+Route::get('/appointments/confirmation/{accessToken}/download', [Pub\AppointmentController::class, 'downloadConfirmation'])
+    ->where('accessToken', '[A-Za-z0-9]{32,128}')
+    ->name('appointments.confirmation.download');
 Route::get('/appointments/lookup', [Pub\AppointmentController::class, 'guestLookup'])->name('appointments.lookup');
-Route::post('/appointments/lookup', [Pub\AppointmentController::class, 'guestLookupSubmit'])->name('appointments.lookup.submit');
+Route::post('/appointments/lookup', [Pub\AppointmentController::class, 'guestLookupSubmit'])
+    ->middleware('throttle:5,1')
+    ->name('appointments.lookup.submit');
 
 Route::get('/api/public/slots', [Pub\AppointmentController::class, 'slots'])->name('api.public.slots');
 Route::get('/api/public/doctors', [Pub\AppointmentController::class, 'doctorsByDepartment'])->name('api.public.doctors');

@@ -98,7 +98,7 @@
                             <h6 class="alert-heading"><i class="fa-solid fa-key me-1"></i> Guest Access Token</h6>
                             <p class="mb-2">You booked as a guest. Save this token to retrieve your appointment later without an account:</p>
                             <p class="mb-2"><code class="user-select-all">{{ $appointment->guest_access_token }}</code></p>
-                            <p class="small mb-0">Use it on the <a href="{{ url('/appointments/lookup') }}">Find Booking</a> page together with your appointment number or mobile number. Do not share this token publicly.</p>
+                            <p class="small mb-0">Use it alone on the <a href="{{ url('/appointments/lookup') }}">Find Booking</a> page to retrieve this confirmation. Do not share this token or this page URL publicly.</p>
                         </div>
                     @endif
                 </div>

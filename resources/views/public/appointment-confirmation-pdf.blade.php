@@ -148,11 +148,10 @@
     </div>
 
     <div class="note">
-        Arrive a few minutes early. Bring a valid ID. Guests can retrieve this booking later using the appointment number and registered mobile number
-        @if (!empty($appointment->is_guest_booking) && !empty($appointment->guest_access_token))
-            or the guest access token issued at booking
+        Arrive a few minutes early. Bring a valid ID.
+        @if (!empty($appointment->guest_access_token))
+            Guests can retrieve this booking later using the private access token issued at booking, or the appointment number with the full registered mobile number.
         @endif
-        .
     </div>
 
     <div class="footer">

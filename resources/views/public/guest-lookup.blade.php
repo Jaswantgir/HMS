@@ -7,7 +7,7 @@
 @extends('layouts.public')
 
 @section('title', 'Find My Booking')
-@section('meta_description', 'Retrieve your ShifaCore Hospital appointment using appointment number and mobile, or your guest access token.')
+@section('meta_description', 'Retrieve your ShifaCore Hospital appointment using your secure guest access token, or appointment number with full mobile number.')
 
 @section('content')
 @include('partials.public.page-header', [
@@ -24,8 +24,24 @@
         <div class="row justify-content-center g-4">
             <div class="col-lg-6">
                 <div class="sc-card p-4">
+                    <h3 class="h5 text-medical mb-3"><i class="fa-solid fa-key me-2"></i>Search by Access Token</h3>
+                    <p class="text-muted small">Recommended. Paste the private access token from your confirmation page or PDF.</p>
+                    <form method="POST" action="{{ url('/appointments/lookup') }}">
+                        @csrf
+                        <input type="hidden" name="lookup_type" value="guest_token">
+                        <div class="mb-3">
+                            <label for="guest_access_token" class="form-label">Guest Access Token <span class="text-danger">*</span></label>
+                            <input type="text" name="guest_access_token" id="guest_access_token" class="form-control"
+                                   placeholder="Paste your guest token" value="{{ old('guest_access_token') }}" required autocomplete="off">
+                        </div>
+                        <button type="submit" class="btn btn-medical w-100">Retrieve with Token</button>
+                    </form>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="sc-card p-4">
                     <h3 class="h5 text-medical mb-3"><i class="fa-solid fa-magnifying-glass me-2"></i>Search by Appointment + Mobile</h3>
-                    <p class="text-muted small">Enter the appointment number from your confirmation SMS/email and the mobile number used at booking.</p>
+                    <p class="text-muted small">Requires the full appointment number and the complete mobile number used at booking (minimum 10 digits).</p>
                     <form method="POST" action="{{ url('/appointments/lookup') }}">
                         @csrf
                         <input type="hidden" name="lookup_type" value="number_mobile">
@@ -38,24 +54,11 @@
                             <label for="mobile" class="form-label">Mobile Number <span class="text-danger">*</span></label>
                             <input type="tel" name="mobile" id="mobile" class="form-control"
                                    placeholder="+92 3XX XXXXXXX" value="{{ old('mobile') }}" required>
+                            @error('mobile')
+                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                            @enderror
                         </div>
-                        <button type="submit" class="btn btn-medical w-100">Find Appointment</button>
-                    </form>
-                </div>
-            </div>
-            <div class="col-lg-6">
-                <div class="sc-card p-4">
-                    <h3 class="h5 text-medical mb-3"><i class="fa-solid fa-key me-2"></i>Search by Guest Token</h3>
-                    <p class="text-muted small">If you booked as a guest, paste the access token shown on your confirmation page.</p>
-                    <form method="POST" action="{{ url('/appointments/lookup') }}">
-                        @csrf
-                        <input type="hidden" name="lookup_type" value="guest_token">
-                        <div class="mb-3">
-                            <label for="guest_access_token" class="form-label">Guest Access Token <span class="text-danger">*</span></label>
-                            <input type="text" name="guest_access_token" id="guest_access_token" class="form-control"
-                                   placeholder="Paste your guest token" value="{{ old('guest_access_token') }}" required>
-                        </div>
-                        <button type="submit" class="btn btn-outline-medical w-100">Retrieve with Token</button>
+                        <button type="submit" class="btn btn-outline-medical w-100">Find Appointment</button>
                     </form>
                 </div>
             </div>
@@ -96,7 +99,7 @@
                             </div>
                         </div>
                         <div class="mt-3">
-                            <a href="{{ route('appointments.confirmation', $appointment) }}" class="btn btn-sm btn-medical">View Full Confirmation</a>
+                            <a href="{{ route('appointments.confirmation', ['accessToken' => $appointment->guest_access_token]) }}" class="btn btn-sm btn-medical">View Full Confirmation</a>
                         </div>
                     </div>
                 </div>

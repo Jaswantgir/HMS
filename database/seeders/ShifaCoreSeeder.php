@@ -296,6 +296,7 @@ class ShifaCoreSeeder extends Seeder
         $app1 = Appointment::create([
             'appointment_number' => 'APP-2026-001',
             'qr_token' => hash('sha256', 'app1-'.Str::uuid()),
+            'guest_access_token' => bin2hex(random_bytes(32)),
             'patient_id' => $p1->id,
             'doctor_id' => $doc1->id,
             'department_id' => $deptCardio->id,
@@ -310,6 +311,7 @@ class ShifaCoreSeeder extends Seeder
         $app2 = Appointment::create([
             'appointment_number' => 'APP-2026-002',
             'qr_token' => hash('sha256', 'app2-'.Str::uuid()),
+            'guest_access_token' => bin2hex(random_bytes(32)),
             'patient_id' => $p2->id,
             'doctor_id' => $doc2->id,
             'department_id' => $deptOrtho->id,

@@ -98,19 +98,4 @@ class Appointment extends Model
             ->whereDate('appointment_date', $date)
             ->where('appointment_time', $time);
     }
-
-    /**
-     * Allow confirmation URLs to use either numeric id or appointment_number.
-     */
-    public function resolveRouteBinding($value, $field = null)
-    {
-        if ($field !== null) {
-            return parent::resolveRouteBinding($value, $field);
-        }
-
-        return static::query()
-            ->where('id', $value)
-            ->orWhere('appointment_number', $value)
-            ->first();
-    }
 }

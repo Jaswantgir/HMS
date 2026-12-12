@@ -2,24 +2,30 @@
 
 namespace App\Http\Controllers\Public;
 
+use App\Http\Controllers\Concerns\AuthorizesPublicRecordAccess;
 use App\Http\Controllers\Concerns\GeneratesQrCode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreAppointmentRequest;
+use App\Helpers\HmsHelper;
 use App\Models\Appointment;
 use App\Models\Department;
 use App\Models\Doctor;
 use App\Models\User;
-use App\Helpers\HmsHelper;
 use App\Services\AppointmentService;
 use App\Services\SlotService;
+use App\Support\PhoneNumber;
+use App\Support\SecureAccessToken;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AppointmentController extends Controller
 {
+    use AuthorizesPublicRecordAccess;
     use GeneratesQrCode;
 
     public function create(Request $request)
@@ -82,22 +88,28 @@ class AppointmentController extends Controller
         }
 
         return redirect()
-            ->route('appointments.confirmation', $appointment)
+            ->route('appointments.confirmation', ['accessToken' => $appointment->guest_access_token])
             ->with('success', 'Appointment booked successfully.');
     }
 
-    public function confirmation(Appointment $appointment)
+    public function confirmation(string $accessToken)
     {
+        $appointment = $this->findByPublicAccessToken(Appointment::class, $accessToken);
+        $this->assertPatientMayAccessAppointment($appointment);
+
         $appointment->load(['patient', 'doctor.user', 'department']);
 
         $qrImageUrl = $this->qrImageDataUrl($appointment->qr_token ?? $appointment->appointment_number);
-        $downloadUrl = route('appointments.confirmation.download', $appointment);
+        $downloadUrl = route('appointments.confirmation.download', ['accessToken' => $appointment->guest_access_token]);
 
         return view('public.appointment-confirmation', compact('appointment', 'qrImageUrl', 'downloadUrl'));
     }
 
-    public function downloadConfirmation(Appointment $appointment)
+    public function downloadConfirmation(string $accessToken)
     {
+        $appointment = $this->findByPublicAccessToken(Appointment::class, $accessToken);
+        $this->assertPatientMayAccessAppointment($appointment);
+
         $appointment->load(['patient', 'doctor.user', 'department']);
 
         $payload = $appointment->qr_token ?? $appointment->appointment_number;
@@ -166,12 +178,21 @@ class AppointmentController extends Controller
 
     public function guestLookupSubmit(Request $request)
     {
-        $lookupType = $request->input('lookup_type', 'number_mobile');
+        $this->ensureGuestLookupIsNotRateLimited($request);
 
-        if ($lookupType === 'guest_token') {
+        $lookupType = $request->input('lookup_type', 'guest_token');
+        $genericError = 'We could not find a booking with those details.';
+
+        if ($lookupType === 'guest_token' || $request->filled('guest_access_token')) {
             $data = $request->validate([
-                'guest_access_token' => ['required', 'string'],
+                'guest_access_token' => ['required', 'string', 'min:32', 'max:128'],
             ]);
+
+            if (! SecureAccessToken::isWellFormed($data['guest_access_token'])) {
+                RateLimiter::hit($this->guestLookupThrottleKey($request));
+
+                return back()->withInput()->with('error', $genericError);
+            }
 
             $appointment = Appointment::query()
                 ->with(['patient', 'doctor.user', 'department'])
@@ -179,39 +200,56 @@ class AppointmentController extends Controller
                 ->first();
         } else {
             $data = $request->validate([
-                'appointment_number' => ['required', 'string'],
-                'mobile' => ['required', 'string'],
+                'appointment_number' => ['required', 'string', 'max:64'],
+                'mobile' => ['required', 'string', 'max:30'],
             ]);
 
-            $mobileDigits = preg_replace('/\D+/', '', $data['mobile']) ?? '';
-            // Compare on the significant local tail (Pakistan mobiles are 10 digits after leading 0/92).
-            $mobileTail = strlen($mobileDigits) >= 10
-                ? substr($mobileDigits, -10)
-                : $mobileDigits;
+            if (! PhoneNumber::isComplete($data['mobile'])) {
+                RateLimiter::hit($this->guestLookupThrottleKey($request));
+
+                throw ValidationException::withMessages([
+                    'mobile' => 'Enter a complete valid mobile number (at least 10 digits).',
+                ]);
+            }
 
             $appointment = Appointment::query()
                 ->with(['patient', 'doctor.user', 'department'])
                 ->where('appointment_number', $data['appointment_number'])
-                ->whereHas('patient', function ($q) use ($data, $mobileDigits, $mobileTail) {
-                    $q->where(function ($phoneQuery) use ($data, $mobileDigits, $mobileTail) {
-                        $phoneQuery->where('phone', $data['mobile'])
-                            ->orWhere('phone', 'like', '%'.$mobileDigits.'%');
-
-                        if ($mobileTail !== '') {
-                            $phoneQuery->orWhereRaw(
-                                "REPLACE(REPLACE(REPLACE(REPLACE(phone, '+', ''), '-', ''), ' ', ''), '(', '') LIKE ?",
-                                ['%'.$mobileTail.'%']
-                            );
-                        }
-                    });
-                })
                 ->first();
+
+            $storedPhone = $appointment?->patient?->phone ?? '';
+
+            if (! $appointment || ! PhoneNumber::matches($storedPhone, $data['mobile'])) {
+                $appointment = null;
+            }
         }
+
+        RateLimiter::hit($this->guestLookupThrottleKey($request));
 
         if (! $appointment) {
-            return back()->withInput()->with('error', 'No appointment found with the provided details.');
+            return back()->withInput()->with('error', $genericError);
         }
 
+        RateLimiter::clear($this->guestLookupThrottleKey($request));
+
         return view('public.guest-lookup', compact('appointment'));
+    }
+
+    protected function ensureGuestLookupIsNotRateLimited(Request $request): void
+    {
+        $key = $this->guestLookupThrottleKey($request);
+
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            $seconds = RateLimiter::availableIn($key);
+
+            throw ValidationException::withMessages([
+                'mobile' => 'Too many lookup attempts. Please try again in '.$seconds.' seconds.',
+            ])->status(429);
+        }
+    }
+
+    protected function guestLookupThrottleKey(Request $request): string
+    {
+        return 'guest-appointment-lookup:'.$request->ip();
     }
 }

@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\Doctor;
 use App\Models\NotificationLog;
 use App\Models\Patient;
+use App\Support\SecureAccessToken;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -32,7 +33,7 @@ class AppointmentService
 
     public function generateGuestAccessToken(): string
     {
-        return Str::random(64);
+        return SecureAccessToken::generate();
     }
 
     /**
@@ -96,7 +97,7 @@ class AppointmentService
                 'reason' => $data['reason'] ?? null,
                 'clinical_notes' => $data['clinical_notes'] ?? null,
                 'is_guest_booking' => $isGuest,
-                'guest_access_token' => $isGuest ? $this->generateGuestAccessToken() : null,
+                'guest_access_token' => $this->generateGuestAccessToken(),
             ]);
 
             NotificationLog::query()->create([

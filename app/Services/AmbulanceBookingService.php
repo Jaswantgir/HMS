@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Ambulance;
 use App\Models\AmbulanceBooking;
+use App\Support\SecureAccessToken;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -56,6 +57,7 @@ class AmbulanceBookingService
 
             $booking = AmbulanceBooking::query()->create([
                 'booking_number' => $this->numbers->generateAmbulanceBookingNumber(),
+                'guest_access_token' => SecureAccessToken::generate(),
                 'ambulance_id' => $ambulance?->id,
                 'patient_name' => $data['patient_name'],
                 'patient_age' => $data['patient_age'] ?? null,

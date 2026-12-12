@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Public;
 
+use App\Http\Controllers\Concerns\AuthorizesPublicRecordAccess;
 use App\Http\Controllers\Controller;
 use App\Models\BloodDonation;
 use App\Models\BloodRequest;
@@ -13,6 +14,8 @@ use Illuminate\Validation\Rule;
 
 class BloodBankController extends Controller
 {
+    use AuthorizesPublicRecordAccess;
+
     public function show()
     {
         $service = HospitalService::query()
@@ -59,12 +62,13 @@ class BloodBankController extends Controller
         $booking = $bloodBank->createRequest($data);
 
         return redirect()
-            ->route('services.blood-bank.request.confirmation', $booking)
+            ->route('services.blood-bank.request.confirmation', ['accessToken' => $booking->guest_access_token])
             ->with('success', 'Blood request submitted successfully.');
     }
 
-    public function requestConfirmation(BloodRequest $bloodRequest)
+    public function requestConfirmation(string $accessToken)
     {
+        $bloodRequest = $this->findByPublicAccessToken(BloodRequest::class, $accessToken);
         $service = HospitalService::query()->active()->where('slug', 'blood-bank')->first();
 
         return view('public.services.blood-bank-request-confirmation', [
@@ -95,12 +99,13 @@ class BloodBankController extends Controller
         $donation = $bloodBank->createDonation($data);
 
         return redirect()
-            ->route('services.blood-bank.donation.confirmation', $donation)
+            ->route('services.blood-bank.donation.confirmation', ['accessToken' => $donation->guest_access_token])
             ->with('success', 'Donation registration submitted successfully.');
     }
 
-    public function donationConfirmation(BloodDonation $donation)
+    public function donationConfirmation(string $accessToken)
     {
+        $donation = $this->findByPublicAccessToken(BloodDonation::class, $accessToken);
         $service = HospitalService::query()->active()->where('slug', 'blood-bank')->first();
 
         return view('public.services.blood-bank-donation-confirmation', compact('donation', 'service'));
